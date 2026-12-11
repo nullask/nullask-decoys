@@ -1,4 +1,4 @@
-import { inEth, tokens } from "nullask-mirror";
+import { inEth, pools, tokens } from "nullask-mirror";
 
 // Uniform, without the bias of %.
 function rand(n) {
@@ -19,6 +19,7 @@ const digits = (s) => s.replace(/[^\d]/g, "").replace(/^0+|0+$/g, "").length || 
  * Hides a request `{ sell, buy, amount }` in a group with n decoys: `{ list, at }`. list[at] is the real request.
  * mirror comes from readMirror() in nullask-mirror. Without it, each decoy sells the same token.
  * Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
+ * A pair with a large pool comes more often, as in real traffic.
  */
 export function decoys(real, n, mirror = null) {
   const size = Number(real.amount.replace(/,/g, ""));
@@ -27,12 +28,15 @@ export function decoys(real, n, mirror = null) {
   const clean = { ...real, amount: String(size) };
   const all = tokens.map((t) => t.symbol);
   const worth = mirror ? size * inEth(mirror, real.sell) : 0;
-  const sells = worth > 0 ? all : [real.sell];
+  // The square root of the pool size is near the real share of a token. Each pool has ETH on one side.
+  const roots = new Map(worth > 0 ? pools.map((p, i) => [p.symbol, Math.sqrt(Number(mirror.reserves[i][1]))]) : []);
+  const half = [...roots.values()].reduce((a, b) => a + b, 0);
+  const popular = () => { let x = (rand(2 ** 32) / 2 ** 32) * 2 * half; return all.at(all.findIndex((s) => (x -= roots.get(s) ?? half) < 0)); };
   const keep = digits(clean.amount), hasEth = worth > 0 && [real.sell, real.buy].includes("ETH");
   const factor = () => 4 ** (rand(2001) / 1000 - 1), middle = 1 / factor(); // a random middle, so the real size is not the middle of the group
   const seen = new Set([JSON.stringify(clean)]), list = [];
   for (let tries = 0; list.length < n && tries < n * 200; tries++) {
-    const sell = pick(sells), buy = pick(all);
+    const [sell, buy] = worth > 0 ? [popular(), popular()] : [real.sell, pick(all)];
     if (sell === buy || (hasEth && sell !== "ETH" && buy !== "ETH")) continue;
     const same = worth > 0 ? worth / inEth(mirror, sell) : size; // the size with the same value
     const near = Number((same * middle * factor()).toPrecision(keep));

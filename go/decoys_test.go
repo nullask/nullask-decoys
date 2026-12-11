@@ -87,3 +87,22 @@ func TestABadRequestIsAnError(t *testing.T) {
 		t.Error("no error for the same token")
 	}
 }
+
+func TestALargePoolComesMoreOften(t *testing.T) {
+	m := pools()
+	r := m.Reserves["USDC"]
+	m.Reserves["USDC"] = mirror.Reserve{Token: new(big.Int).Mul(r.Token, big.NewInt(100)), ETH: new(big.Int).Mul(r.ETH, big.NewInt(100))}
+	all, usdc := 0.0, 0.0
+	for range 40 {
+		group, _, _ := Make(Request{"UNI", "ETH", "41234.5"}, 31, m)
+		for _, r := range group {
+			all++
+			if r.Sell == "USDC" || r.Buy == "USDC" {
+				usdc++
+			}
+		}
+	}
+	if share := usdc / all; share < 0.45 || share > 0.63 { // 10 of 18, less the real request
+		t.Error(share)
+	}
+}

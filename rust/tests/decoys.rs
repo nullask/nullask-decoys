@@ -55,3 +55,14 @@ fn a_bad_request_is_an_error() {
     }
     assert!(decoys(&request("USDC", "1"), 3, None).is_err());
 }
+
+#[test]
+fn a_large_pool_comes_more_often() {
+    let mut m = pools();
+    let r = m.reserves.get_mut("USDC").unwrap();
+    (r.token, r.eth) = (r.token * 100, r.eth * 100);
+    let real = Request { sell: "UNI".into(), ..request("ETH", "41234.5") };
+    let group: Vec<Request> = (0..40).flat_map(|_| decoys(&real, 31, Some(&m)).unwrap().0).collect();
+    let share = group.iter().filter(|r| r.sell == "USDC" || r.buy == "USDC").count() as f64 / group.len() as f64;
+    assert!(share > 0.45 && share < 0.63, "{share}"); // 10 of 18, less the real request
+}

@@ -24,6 +24,13 @@ class Decoys(unittest.TestCase):
     def test_the_place_of_the_real_request_changes(self):
         self.assertGreater(len({decoys(REAL, 31, MIRROR)[1] for _ in range(40)}), 5)
 
+    def test_a_large_pool_comes_more_often(self):
+        times = lambda s: 100 if s == "USDC" else 1
+        large = Mirror(1, {s: (t * times(s), e * times(s)) for s, (t, e) in MIRROR.reserves.items()})
+        group = [r for _ in range(40) for r in decoys(Request("UNI", "ETH", "41234.5"), 31, large)[0]]
+        share = sum("USDC" in (r.sell, r.buy) for r in group) / len(group)
+        self.assertTrue(0.45 < share < 0.63, share)  # 10 of 18, less the real request
+
     def test_the_text_of_a_request(self):
         for amount, text in (("40,000", "40,000"), ("0.00001", "0.00001"), ("5000000000", "5,000,000,000"), ("2.5", "2.5")):
             self.assertEqual(str(Request("USDC", "ETH", amount)), f"Quote {text} USDC to ETH.")

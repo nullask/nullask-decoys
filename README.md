@@ -32,9 +32,9 @@ Each run gives a different group. The last line goes to stderr, so a pipe gets t
 | Language | Install |
 |---|---|
 | JavaScript, TypeScript | `npm install github:nullask/nullask-decoys github:nullask/nullask-mirror` |
-| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.11.0#subdirectory=python"` |
-| Go | `go get github.com/nullask/nullask-decoys/go@v0.11.0` |
-| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.11.0` |
+| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.12.0#subdirectory=python"` |
+| Go | `go get github.com/nullask/nullask-decoys/go@v0.12.0` |
+| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.12.0` |
 
 JavaScript and TypeScript:
 
@@ -92,8 +92,7 @@ let (group, at) = decoys(&real, 31, Some(&mirror))?;
 
 ## Limits
 
-- Some pairs are more popular than others. An attacker that selects the most popular pair is right more often than one time in each group.
-
+- The decoys copy the popular pairs, but not perfectly. In a test with 1,218 real swaps and groups of 8, an attacker that knows the market found 16 of 100 real requests. A random guess finds 12 or 13.
 - A group hides one request. If you ask for the same pair many times, the real pair is in each group. Then use [nullask-mirror](https://github.com/nullask/nullask-mirror), which sends no price request.
 - The trade is public when it is on-chain. A provider can then find the request that agrees with it.
 - The tokens come from a fixed list of ten.

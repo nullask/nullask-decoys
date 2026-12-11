@@ -50,6 +50,7 @@ func digits(s string) int {
 // Make hides a request in a group with n decoys. It gives the group and the place of the real request.
 // A nil mirror makes each decoy sell the same token.
 // Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
+// A pair with a large pool comes more often, as in real traffic.
 func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 	size, err := strconv.ParseFloat(strings.ReplaceAll(real.Amount, ",", ""), 64)
 	if err != nil || !(size >= 1e-6 && size <= 1e20) {
@@ -65,19 +66,38 @@ func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 	for _, t := range mirror.Tokens {
 		all = append(all, t.Symbol)
 	}
-	sells, worth := []string{real.Sell}, 0.0
+	worth := 0.0
 	if m != nil {
 		worth = size * m.InETH(real.Sell)
 	}
+	// The square root of the pool size is near the real share of a token. Each pool has ETH on one side.
+	share, half := make([]float64, len(all)), 0.0
 	if worth > 0 {
-		sells = all
+		for i, s := range all {
+			if r, ok := m.Reserves[s]; ok {
+				x, _ := new(big.Float).SetInt(r.ETH).Float64()
+				share[i] = math.Sqrt(x)
+				half += share[i]
+			}
+		}
+		share[slices.Index(all, "ETH")] = half
+	}
+	popular := func() string {
+		x, i := float64(random(1<<32))/(1<<32)*2*half, 0
+		for x -= share[0]; x >= 0 && i < len(all)-1; x -= share[i] {
+			i++
+		}
+		return all[i]
 	}
 	hasETH := worth > 0 && (real.Sell == "ETH" || real.Buy == "ETH")
 	factor := func() float64 { return math.Pow(4, float64(random(2001))/1000-1) }
 	middle := 1 / factor() // a random middle, so the real size is not the middle of the group
 	keep, group, seen := digits(clean.Amount), []Request{clean}, map[Request]bool{clean: true}
 	for tries := 0; len(group) <= n && tries < n*200; tries++ {
-		sell, buy := sells[random(len(sells))], all[random(len(all))]
+		sell, buy := real.Sell, all[random(len(all))]
+		if worth > 0 {
+			sell, buy = popular(), popular()
+		}
 		if sell == buy || (hasETH && sell != "ETH" && buy != "ETH") {
 			continue
 		}

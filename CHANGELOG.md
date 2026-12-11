@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.12.0
+
+- Fix: the real pair was easy to guess, because a decoy had a small pool as often as a large one. Now a large pool comes more often, as in real traffic.
+- In a test with 1,218 real swaps and groups of 8, an attacker that knows the market found 16 of 100 real requests. With v0.11.0 it found 26. A random guess finds 12 or 13.
+
 ## v0.11.0
 
 - Fix: the real size was near the middle of the group. Now its place is random.

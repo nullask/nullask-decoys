@@ -35,6 +35,13 @@ test("each decoy has the same number of digits, and ETH if the real request has 
   assert.ok(decoys({ sell: "LINK", buy: "UNI", amount: "100" }, 31, mirror).list.some((r) => r.sell !== "ETH" && r.buy !== "ETH"));
 });
 
+test("a large pool comes more often, as in real traffic", () => {
+  const large = { block: 1, reserves: pools.map((p, i) => [String(BigInt(mirror.reserves[i][0]) * (p.symbol === "USDC" ? 100n : 1n)), p.symbol === "USDC" ? "100000000000000000000000" : "1000000000000000000000"]) };
+  const list = Array.from({ length: 40 }, () => decoys({ sell: "UNI", buy: "ETH", amount: "41234.5" }, 31, large).list).flat();
+  const share = list.filter((r) => [r.sell, r.buy].includes("USDC")).length / list.length;
+  assert.ok(share > 0.45 && share < 0.63, String(share)); // 10 of 18, less the real request
+});
+
 test("the real size is not always in the middle", () => {
   let ends = 0;
   for (let i = 0; i < 400; i++) {

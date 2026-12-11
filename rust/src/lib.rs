@@ -57,6 +57,7 @@ fn factor() -> f64 {
 ///
 /// The mirror comes from `nullask_mirror::read_mirror`. Without it, each decoy sells the same token.
 /// Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
+/// A pair with a large pool comes more often, as in real traffic.
 pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<Request>, usize), Error> {
     let size: f64 = real.amount.replace(',', "").parse().unwrap_or(0.0);
     if !(1e-6..=1e20).contains(&size) {
@@ -68,7 +69,17 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     let clean = Request { amount: size.to_string(), ..real.clone() };
     let all: Vec<&str> = tokens().iter().map(|t| t.symbol.as_str()).collect();
     let prices = mirror.map(|m| (m, size * in_eth(m, &real.sell))).filter(|(_, worth)| *worth > 0.0);
-    let sells = if prices.is_some() { all.clone() } else { vec![real.sell.as_str()] };
+    // The square root of the pool size is near the real share of a token. Each pool has ETH on one side.
+    let root = |s: &str| prices.and_then(|(m, _)| m.reserves.get(s)).map_or(0.0, |r| (r.eth as f64).sqrt());
+    let half: f64 = all.iter().map(|s| root(s)).sum();
+    let popular = || {
+        let mut x = random(u32::MAX as usize) as f64 / u32::MAX as f64 * 2.0 * half;
+        let hit = all.iter().position(|s| {
+            x -= if *s == "ETH" { half } else { root(s) };
+            x < 0.0
+        });
+        all[hit.unwrap_or(all.len() - 1)]
+    };
     let keep = digits(&clean.amount);
     let has_eth = prices.is_some() && (real.sell == "ETH" || real.buy == "ETH");
     let middle = 1.0 / factor(); // a random middle, so the real size is not the middle of the group
@@ -78,7 +89,7 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     let mut tries = 0;
     while group.len() <= n && tries / 200 < n {
         tries += 1;
-        let (sell, buy) = (sells[random(sells.len())], all[random(all.len())]);
+        let (sell, buy) = if prices.is_some() { (popular(), popular()) } else { (real.sell.as_str(), all[random(all.len())]) };
         if sell == buy || (has_eth && sell != "ETH" && buy != "ETH") {
             continue;
         }
