@@ -1,0 +1,12 @@
+[package]
+name = "nullask-decoys"
+version = "0.10.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Hide one real price request in a group of fake requests with a similar value."
+license = "Apache-2.0"
+repository = "https://github.com/nullask/nullask-decoys"
+
+[dependencies]
+getrandom = "0.3"
+nullask-mirror = { git = "https://github.com/nullask/nullask-mirror", tag = "v0.10.0" }
