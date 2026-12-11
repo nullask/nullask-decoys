@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nullask-decoys"
+version = "0.10.0"
+description = "Hide one real price request in a group of fake requests with a similar value."
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Nullask" }]
+dependencies = ["nullask-mirror @ git+https://github.com/nullask/nullask-mirror@v0.10.0#subdirectory=python"]
+urls = { Repository = "https://github.com/nullask/nullask-decoys" }
+
+[tool.setuptools]
+packages = ["nullask_decoys"]
+
+[tool.setuptools.package-data]
+nullask_decoys = ["py.typed"]
