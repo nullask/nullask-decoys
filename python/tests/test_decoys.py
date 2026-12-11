@@ -19,7 +19,7 @@ class Decoys(unittest.TestCase):
         for _ in range(100):
             for r in decoys(REAL, 63, MIRROR)[0]:
                 ratio = float(r.amount) * in_eth(MIRROR, r.sell) / (40_000 * in_eth(MIRROR, "USDC"))
-                self.assertTrue(0.2499 < ratio < 4.0001, r)
+                self.assertTrue(1 / 24 < ratio < 24 and "ETH" in (r.sell, r.buy), r)
 
     def test_the_place_of_the_real_request_changes(self):
         self.assertGreater(len({decoys(REAL, 31, MIRROR)[1] for _ in range(40)}), 5)

@@ -22,10 +22,20 @@ def _text(n: float) -> str:
     return re.sub(r"\.0$", "", f"{Decimal(repr(n)):f}")
 
 
+def _digits(text: str) -> int:
+    """The number of digits, without the zeros at the two ends."""
+    return len(re.sub("[^0-9]", "", text).strip("0")) or 1
+
+
+def _factor() -> float:
+    return 4 ** (secrets.randbelow(2001) / 1000 - 1)
+
+
 def decoys(real: Request, n: int, mirror: Mirror | None = None) -> tuple[list[Request], int]:
     """Hides a request in a group with n decoys. Gives the group and the place of the real request.
 
     The mirror comes from read_mirror() in nullask_mirror. Without it, each decoy sells the same token.
+    Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
     """
     try:
         size = float(real.amount.replace(",", ""))
@@ -39,19 +49,19 @@ def decoys(real: Request, n: int, mirror: Mirror | None = None) -> tuple[list[Re
     worth = size * in_eth(mirror, real.sell) if mirror else 0.0
     every = list(TOKENS)
     sells = every if worth > 0 else [real.sell]
-    keep = len(re.sub("[^0-9]", "", real.amount).strip("0")) or 1
+    keep = _digits(clean.amount)
+    has_eth = worth > 0 and "ETH" in (real.sell, real.buy)
+    middle = 1 / _factor()  # a random middle, so the real size is not the middle of the group
     group = {clean: None}  # a dict keeps each request one time
     for _ in range(n * 200):
         if len(group) > n:
             break
         sell, buy = secrets.choice(sells), secrets.choice(every)
-        if sell == buy:
+        if sell == buy or (has_eth and "ETH" not in (sell, buy)):
             continue
         same = worth / in_eth(mirror, sell) if worth > 0 else size  # the size with the same value
-        near = same * 4 ** (secrets.randbelow(2001) / 1000 - 1)
-        near = float(f"{near:.{max(1, keep - secrets.randbelow(2)) - 1}e}")
-        # The rounding can move it out of 1/4 to 4 times the value.
-        if max(same / 4, 1e-6) <= near <= min(same * 4, 1e20):
+        near = float(f"{same * middle * _factor():.{keep - 1}e}")
+        if 1e-6 <= near <= 1e20 and _digits(_text(near)) == keep:
             group[Request(sell, buy, _text(near))] = None
     mixed = list(group)
     secrets.SystemRandom().shuffle(mixed)

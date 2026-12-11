@@ -36,6 +36,7 @@ func random(n int) int {
 	return int(x.Int64())
 }
 
+// digits gives the number of digits, without the zeros at the two ends.
 func digits(s string) int {
 	s = strings.Map(func(r rune) rune {
 		if r < '0' || r > '9' {
@@ -48,6 +49,7 @@ func digits(s string) int {
 
 // Make hides a request in a group with n decoys. It gives the group and the place of the real request.
 // A nil mirror makes each decoy sell the same token.
+// Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
 func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 	size, err := strconv.ParseFloat(strings.ReplaceAll(real.Amount, ",", ""), 64)
 	if err != nil || !(size >= 1e-6 && size <= 1e20) {
@@ -70,21 +72,22 @@ func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 	if worth > 0 {
 		sells = all
 	}
-	keep, group, seen := digits(real.Amount), []Request{clean}, map[Request]bool{clean: true}
+	hasETH := worth > 0 && (real.Sell == "ETH" || real.Buy == "ETH")
+	factor := func() float64 { return math.Pow(4, float64(random(2001))/1000-1) }
+	middle := 1 / factor() // a random middle, so the real size is not the middle of the group
+	keep, group, seen := digits(clean.Amount), []Request{clean}, map[Request]bool{clean: true}
 	for tries := 0; len(group) <= n && tries < n*200; tries++ {
 		sell, buy := sells[random(len(sells))], all[random(len(all))]
-		if sell == buy {
+		if sell == buy || (hasETH && sell != "ETH" && buy != "ETH") {
 			continue
 		}
 		same := size // the size with the same value
 		if worth > 0 {
 			same = worth / m.InETH(sell)
 		}
-		near := same * math.Pow(4, float64(random(2001))/1000-1)
-		near, _ = strconv.ParseFloat(strconv.FormatFloat(near, 'e', max(1, keep-random(2))-1, 64), 64)
+		near, _ := strconv.ParseFloat(strconv.FormatFloat(same*middle*factor(), 'e', keep-1, 64), 64)
 		r := Request{sell, buy, text(near)}
-		// The rounding can move it out of 1/4 to 4 times the value.
-		if near < max(same/4, 1e-6) || near > min(same*4, 1e20) || seen[r] {
+		if near < 1e-6 || near > 1e20 || digits(r.Amount) != keep || seen[r] {
 			continue
 		}
 		seen[r] = true

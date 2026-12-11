@@ -29,7 +29,7 @@ fn each_decoy_has_a_similar_value() {
     for _ in 0..100 {
         for r in decoys(&request("ETH", "40,000"), 63, Some(&m)).unwrap().0 {
             let ratio = r.amount.parse::<f64>().unwrap() * in_eth(&m, &r.sell) / (40_000.0 * in_eth(&m, "USDC"));
-            assert!(ratio > 0.2499 && ratio < 4.0001, "{r} {ratio}");
+            assert!(ratio > 1.0 / 24.0 && ratio < 24.0 && (r.sell == "ETH" || r.buy == "ETH"), "{r} {ratio}");
         }
     }
 }

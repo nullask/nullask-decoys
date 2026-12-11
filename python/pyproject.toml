@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nullask-decoys"
-version = "0.10.0"
+version = "0.11.0"
 description = "Hide one real price request in a group of fake requests with a similar value."
 license = "Apache-2.0"
 requires-python = ">=3.10"

@@ -4,7 +4,7 @@
 
 Want to disappear? Look like everyone else.
 
-nullask-decoys hides one real price request in a group of fake requests. The fake requests have a similar value and a similar number of digits. Live pool prices set the sizes.
+nullask-decoys hides one real price request in a group of fake requests. The fake requests have a similar value and the same number of digits. If the real request has ETH, each fake request has ETH too. Live pool prices set the sizes.
 
 ## Try it
 
@@ -14,13 +14,13 @@ npx -y github:nullask/nullask-decoys 40,000 USDC ETH 7
 
 ```text
 Quote 40,000 USDC to ETH.
-Quote 200 AAVE to WBTC.
-Quote 30,000 USDT to ETH.
-Quote 5,000,000,000 PEPE to USDT.
-Quote 700 AAVE to WBTC.
-Quote 100,000 USDC to WBTC.
-Quote 20,000 UNI to WBTC.
-Quote 1 WBTC to UNI.
+Quote 20 ETH to UNI.
+Quote 9 ETH to SHIB.
+Quote 40 ETH to USDC.
+Quote 600 AAVE to ETH.
+Quote 100 ETH to AAVE.
+Quote 10 ETH to AAVE.
+Quote 7,000 UNI to ETH.
 
 The real request is number 1 of 8. Do not send this line.
 ```
@@ -32,9 +32,9 @@ Each run gives a different group. The last line goes to stderr, so a pipe gets t
 | Language | Install |
 |---|---|
 | JavaScript, TypeScript | `npm install github:nullask/nullask-decoys github:nullask/nullask-mirror` |
-| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.10.0#subdirectory=python"` |
-| Go | `go get github.com/nullask/nullask-decoys/go@v0.10.0` |
-| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.10.0` |
+| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.11.0#subdirectory=python"` |
+| Go | `go get github.com/nullask/nullask-decoys/go@v0.11.0` |
+| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.11.0` |
 
 JavaScript and TypeScript:
 
@@ -86,7 +86,13 @@ let (group, at) = decoys(&real, 31, Some(&mirror))?;
 // group[at] is the real request
 ```
 
+## Does it work?
+
+[Guess the trade](https://dapp.nullask.com/guess) hides real Ethereum swaps in groups from this package. It shows how often people find the real one.
+
 ## Limits
+
+- Some pairs are more popular than others. An attacker that selects the most popular pair is right more often than one time in each group.
 
 - A group hides one request. If you ask for the same pair many times, the real pair is in each group. Then use [nullask-mirror](https://github.com/nullask/nullask-mirror), which sends no price request.
 - The trade is public when it is on-chain. A provider can then find the request that agrees with it.

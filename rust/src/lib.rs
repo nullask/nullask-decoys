@@ -43,9 +43,20 @@ fn random(n: usize) -> usize {
     }
 }
 
+/// The number of digits, without the zeros at the two ends.
+fn digits(text: &str) -> usize {
+    let digits: String = text.chars().filter(char::is_ascii_digit).collect();
+    digits.trim_matches('0').len().max(1)
+}
+
+fn factor() -> f64 {
+    4f64.powf(random(2001) as f64 / 1000.0 - 1.0)
+}
+
 /// Hides a request in a group with n decoys. Gives the group and the place of the real request.
 ///
 /// The mirror comes from `nullask_mirror::read_mirror`. Without it, each decoy sells the same token.
+/// Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
 pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<Request>, usize), Error> {
     let size: f64 = real.amount.replace(',', "").parse().unwrap_or(0.0);
     if !(1e-6..=1e20).contains(&size) {
@@ -58,8 +69,9 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     let all: Vec<&str> = tokens().iter().map(|t| t.symbol.as_str()).collect();
     let prices = mirror.map(|m| (m, size * in_eth(m, &real.sell))).filter(|(_, worth)| *worth > 0.0);
     let sells = if prices.is_some() { all.clone() } else { vec![real.sell.as_str()] };
-    let digits: String = real.amount.chars().filter(char::is_ascii_digit).collect();
-    let keep = digits.trim_matches('0').len().max(1);
+    let keep = digits(&clean.amount);
+    let has_eth = prices.is_some() && (real.sell == "ETH" || real.buy == "ETH");
+    let middle = 1.0 / factor(); // a random middle, so the real size is not the middle of the group
 
     let mut seen = HashSet::from([clean.clone()]);
     let mut group = vec![clean.clone()];
@@ -67,14 +79,12 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     while group.len() <= n && tries / 200 < n {
         tries += 1;
         let (sell, buy) = (sells[random(sells.len())], all[random(all.len())]);
-        if sell == buy {
+        if sell == buy || (has_eth && sell != "ETH" && buy != "ETH") {
             continue;
         }
         let same = prices.map_or(size, |(m, worth)| worth / in_eth(m, sell)); // the size with the same value
-        let near = same * 4f64.powf(random(2001) as f64 / 1000.0 - 1.0);
-        let near: f64 = format!("{near:.*e}", (keep - random(2)).max(1) - 1).parse()?;
-        // The rounding can move it out of 1/4 to 4 times the value.
-        if near < (same / 4.0).max(1e-6) || near > (same * 4.0).min(1e20) {
+        let near: f64 = format!("{:.*e}", keep - 1, same * middle * factor()).parse()?;
+        if !(1e-6..=1e20).contains(&near) || digits(&near.to_string()) != keep {
             continue;
         }
         let r = Request { sell: sell.into(), buy: buy.into(), amount: near.to_string() };

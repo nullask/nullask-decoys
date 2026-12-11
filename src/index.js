@@ -12,11 +12,13 @@ function shuffle(a) {
   return a;
 }
 
+// The number of digits, without the zeros at the two ends.
 const digits = (s) => s.replace(/[^\d]/g, "").replace(/^0+|0+$/g, "").length || 1;
 
 /**
  * Hides a request `{ sell, buy, amount }` in a group with n decoys: `{ list, at }`. list[at] is the real request.
  * mirror comes from readMirror() in nullask-mirror. Without it, each decoy sells the same token.
+ * Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
  */
 export function decoys(real, n, mirror = null) {
   const size = Number(real.amount.replace(/,/g, ""));
@@ -26,13 +28,15 @@ export function decoys(real, n, mirror = null) {
   const all = tokens.map((t) => t.symbol);
   const worth = mirror ? size * inEth(mirror, real.sell) : 0;
   const sells = worth > 0 ? all : [real.sell];
-  const keep = digits(real.amount), seen = new Set([JSON.stringify(clean)]), list = [];
+  const keep = digits(clean.amount), hasEth = worth > 0 && [real.sell, real.buy].includes("ETH");
+  const factor = () => 4 ** (rand(2001) / 1000 - 1), middle = 1 / factor(); // a random middle, so the real size is not the middle of the group
+  const seen = new Set([JSON.stringify(clean)]), list = [];
   for (let tries = 0; list.length < n && tries < n * 200; tries++) {
     const sell = pick(sells), buy = pick(all);
-    if (sell === buy) continue;
+    if (sell === buy || (hasEth && sell !== "ETH" && buy !== "ETH")) continue;
     const same = worth > 0 ? worth / inEth(mirror, sell) : size; // the size with the same value
-    const near = Number((same * 4 ** (rand(2001) / 1000 - 1)).toPrecision(Math.max(1, keep - rand(2))));
-    if (!(near >= Math.max(same / 4, 1e-6) && near <= Math.min(same * 4, 1e20))) continue; // the rounding can move it out of 1/4 to 4 times the value
+    const near = Number((same * middle * factor()).toPrecision(keep));
+    if (!(near >= 1e-6 && near <= 1e20) || digits(String(near)) !== keep) continue;
     const r = { sell, buy, amount: String(near) };
     const id = JSON.stringify(r);
     if (seen.has(id)) continue;

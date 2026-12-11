@@ -51,7 +51,7 @@ func TestEachDecoyHasASimilarValue(t *testing.T) {
 		for _, r := range group {
 			n, err := strconv.ParseFloat(r.Amount, 64)
 			ratio := n * m.InETH(r.Sell) / (40_000 * m.InETH("USDC"))
-			if err != nil || !(ratio > 0.2499 && ratio < 4.0001) {
+			if err != nil || !(ratio > 1.0/24 && ratio < 24) || digits(r.Amount) != 1 || (r.Sell != "ETH" && r.Buy != "ETH") {
 				t.Error(r, ratio)
 			}
 		}

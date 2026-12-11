@@ -5,6 +5,7 @@ import { inEth, pools } from "nullask-mirror";
 import { decoys, line } from "../src/index.js";
 
 const mirror = { block: 1, reserves: pools.map((p) => (["USDC", "USDT"].includes(p.symbol) ? ["3000000000000", "1000000000000000000000"] : ["3000000000000000000000000", "1000000000000000000000"])) };
+const real40 = { sell: "USDC", buy: "ETH", amount: "40000" };
 const real = { sell: "USDC", buy: "ETH", amount: "40,000" };
 
 for (const m of [mirror, null])
@@ -16,10 +17,31 @@ for (const m of [mirror, null])
     assert.ok(list.every((r) => r.sell !== r.buy && Number(r.amount) > 0));
   });
 
+const worth = (r) => Number(r.amount) * inEth(mirror, r.sell);
+
 test("each decoy has a similar value", () => {
-  const worth = (r) => Number(r.amount) * inEth(mirror, r.sell), { list, at } = decoys(real, 63, mirror);
-  const ok = (x) => x > 0.2499 && x < 4.0001; // 1/4 to 4, plus the error of a float
-  for (let i = 0; i < 100; i++) for (const r of decoys(real, 63, mirror).list) assert.ok(ok(worth(r) / worth(list[at])), line(r));
+  const ok = (x) => x > 1 / 24 && x < 24; // 1/16 to 16, plus the rounding to one digit
+  for (let i = 0; i < 100; i++) for (const r of decoys(real, 63, mirror).list) assert.ok(ok(worth(r) / worth(real40)), line(r));
+});
+
+test("each decoy has the same number of digits, and ETH if the real request has it", () => {
+  for (const amount of ["40,000", "1.25", "0.0307", "1234567.5"]) {
+    const n = amount.replace(/\D/g, "").replace(/^0+|0+$/g, "").length;
+    for (const r of decoys({ ...real, amount }, 31, mirror).list) {
+      assert.equal(r.amount.replace(/\D/g, "").replace(/^0+|0+$/g, "").length, n, r.amount);
+      assert.ok([r.sell, r.buy].includes("ETH"));
+    }
+  }
+  assert.ok(decoys({ sell: "LINK", buy: "UNI", amount: "100" }, 31, mirror).list.some((r) => r.sell !== "ETH" && r.buy !== "ETH"));
+});
+
+test("the real size is not always in the middle", () => {
+  let ends = 0;
+  for (let i = 0; i < 400; i++) {
+    const { list, at } = decoys({ ...real, amount: "41234.5" }, 7, mirror), sizes = list.map(worth);
+    if (sizes[at] === Math.max(...sizes) || sizes[at] === Math.min(...sizes)) ends++;
+  }
+  assert.ok(ends > 60 && ends < 140, `${ends} of 400`); // 2 of 8 places is 100 of 400
 });
 
 test("the place of the real request changes", () => assert.ok(new Set(Array.from({ length: 40 }, () => decoys(real, 31, mirror).at)).size > 5));

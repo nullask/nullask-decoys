@@ -1,6 +1,6 @@
 [package]
 name = "nullask-decoys"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 rust-version = "1.85"
 description = "Hide one real price request in a group of fake requests with a similar value."
