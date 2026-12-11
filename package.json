@@ -1,0 +1,38 @@
+{
+  "name": "nullask-decoys",
+  "version": "0.1.0",
+  "description": "Hide one real price request in a group of fake requests with a similar value.",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/nullask/nullask-decoys#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nullask/nullask-decoys.git"
+  },
+  "bugs": "https://github.com/nullask/nullask-decoys/issues",
+  "author": "Nullask",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": {
+    "nullask-decoys": "src/cli.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "nullask",
+    "ai-agents",
+    "privacy",
+    "decoys",
+    "uniswap"
+  ],
+  "dependencies": {
+    "nullask-mirror": "github:nullask/nullask-mirror#v0.1.0"
+  },
+  "packageManager": "pnpm@12.16.1"
+}

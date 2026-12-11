@@ -1,0 +1,64 @@
+# nullask-decoys
+
+[![ci](https://github.com/nullask/nullask-decoys/actions/workflows/ci.yml/badge.svg)](https://github.com/nullask/nullask-decoys/actions/workflows/ci.yml)
+
+Want to disappear? Look like everyone else.
+
+nullask-decoys hides one real price request in a group of fake requests. The fake requests have a similar value and a similar number of digits. Live pool prices set the sizes.
+
+## Try it
+
+```sh
+npx -y github:nullask/nullask-decoys 40,000 USDC ETH 7
+```
+
+```text
+Quote 40,000 USDC to ETH.
+Quote 200 AAVE to WBTC.
+Quote 30,000 USDT to ETH.
+Quote 5,000,000,000 PEPE to USDT.
+Quote 700 AAVE to WBTC.
+Quote 100,000 USDC to WBTC.
+Quote 20,000 UNI to WBTC.
+Quote 1 WBTC to UNI.
+
+The real request is number 1 of 8. Do not send this line.
+```
+
+Each run gives a different group. The last line goes to stderr, so a pipe gets the requests only.
+
+## Use it in code
+
+```sh
+npm install github:nullask/nullask-decoys github:nullask/nullask-mirror
+```
+
+```js
+import { decoys, line } from "nullask-decoys";
+import { readMirror } from "nullask-mirror";
+
+const { list, at } = decoys({ sell: "USDC", buy: "ETH", amount: "40,000" }, 31, await readMirror());
+for (const request of list) await askYourProvider(line(request)); // send all of them, in this order
+// list[at] is the real request
+```
+
+## Limits
+
+- A group hides one request. If you ask for the same pair many times, the real pair is in each group. Then use [nullask-mirror](https://github.com/nullask/nullask-mirror), which sends no price request.
+- The trade is public when it is on-chain. A provider can then find the request that agrees with it.
+- The tokens come from a fixed list of ten.
+- Each decoy is one more request to your provider. Look at your rate limit first.
+
+## Nullask
+
+Nullask makes privacy tools for AI agents. [Try them in the app](https://dapp.nullask.com) or [read the docs](https://docs.nullask.com).
+
+| Repo | What it does |
+|---|---|
+| [nullask-leak](https://github.com/nullask/nullask-leak) | Finds what a request gives away |
+| [nullask-mask](https://github.com/nullask/nullask-mask) | Replaces real names with code names |
+| [nullask-decoys](https://github.com/nullask/nullask-decoys) | Hides one request in a group |
+| [nullask-mirror](https://github.com/nullask/nullask-mirror) | Calculates a swap price on your device |
+| [nullask-mcp](https://github.com/nullask/nullask-mcp) | Gives all the tools to an AI agent |
+
+Apache-2.0
