@@ -29,9 +29,14 @@ Each run gives a different group. The last line goes to stderr, so a pipe gets t
 
 ## Use it in code
 
-```sh
-npm install github:nullask/nullask-decoys github:nullask/nullask-mirror
-```
+| Language | Install |
+|---|---|
+| JavaScript, TypeScript | `npm install github:nullask/nullask-decoys github:nullask/nullask-mirror` |
+| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.10.0#subdirectory=python"` |
+| Go | `go get github.com/nullask/nullask-decoys/go@v0.10.0` |
+| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.10.0` |
+
+JavaScript and TypeScript:
 
 ```js
 import { decoys, line } from "nullask-decoys";
@@ -40,6 +45,45 @@ import { readMirror } from "nullask-mirror";
 const { list, at } = decoys({ sell: "USDC", buy: "ETH", amount: "40,000" }, 31, await readMirror());
 for (const request of list) await askYourProvider(line(request)); // send all of them, in this order
 // list[at] is the real request
+```
+
+Python:
+
+```python
+from nullask_decoys import Request, decoys
+from nullask_mirror import read_mirror
+
+group, at = decoys(Request("USDC", "ETH", "40,000"), 31, read_mirror())
+for request in group:
+    ask_your_provider(str(request))
+# group[at] is the real request
+```
+
+Go:
+
+```go
+import (
+	decoys "github.com/nullask/nullask-decoys/go"
+	mirror "github.com/nullask/nullask-mirror/go"
+)
+
+m, err := mirror.Read(ctx, "")
+if err != nil {
+	log.Fatal(err)
+}
+group, at, err := decoys.Make(decoys.Request{Sell: "USDC", Buy: "ETH", Amount: "40,000"}, 31, m)
+// group[at] is the real request
+```
+
+Rust:
+
+```rust
+use nullask_decoys::{decoys, Request};
+
+let mirror = nullask_mirror::read_mirror(None)?;
+let real = Request { sell: "USDC".into(), buy: "ETH".into(), amount: "40,000".into() };
+let (group, at) = decoys(&real, 31, Some(&mirror))?;
+// group[at] is the real request
 ```
 
 ## Limits
