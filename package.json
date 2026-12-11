@@ -11,7 +11,12 @@
   "bugs": "https://github.com/nullask/nullask-decoys/issues",
   "author": "Nullask",
   "type": "module",
-  "exports": "./src/index.js",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
   "bin": {
     "nullask-decoys": "src/cli.js"
   },
@@ -32,7 +37,8 @@
     "uniswap"
   ],
   "dependencies": {
-    "nullask-mirror": "github:nullask/nullask-mirror#v0.1.0"
+    "nullask-mirror": "github:nullask/nullask-mirror#v0.10.0"
   },
-  "packageManager": "pnpm@12.16.1"
+  "packageManager": "pnpm@12.16.1",
+  "types": "./src/index.d.ts"
 }
