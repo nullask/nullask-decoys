@@ -31,6 +31,12 @@ class Decoys(unittest.TestCase):
         share = sum("USDC" in (r.sell, r.buy) for r in group) / len(group)
         self.assertTrue(0.45 < share < 0.63, share)  # 10 of 18, less the real request
 
+    def test_decoys_copy_recent_swaps(self):
+        recent = [Request(s, b, "1") for s, b in (("PEPE", "ETH"), ("ETH", "ETH"), ("NOPE", "ETH"), ("PEPE", "UNI"))]
+        group = [r for _ in range(40) for r in decoys(Request("UNI", "ETH", "41234.5"), 31, MIRROR, recent)[0]]
+        share = sum((r.sell, r.buy) == ("PEPE", "ETH") for r in group) / len(group)
+        self.assertTrue(0.75 < share < 0.9, share)
+
     def test_the_text_of_a_request(self):
         for amount, text in (("40,000", "40,000"), ("0.00001", "0.00001"), ("5000000000", "5,000,000,000"), ("2.5", "2.5")):
             self.assertEqual(str(Request("USDC", "ETH", amount)), f"Quote {text} USDC to ETH.")

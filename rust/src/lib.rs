@@ -59,6 +59,11 @@ fn factor() -> f64 {
 /// Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
 /// A pair with a large pool comes more often, as in real traffic.
 pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<Request>, usize), Error> {
+    decoys_like(real, n, mirror, &[])
+}
+
+/// The same as [`decoys`], but 4 of 5 decoys copy the pair of a recent swap that a different person made.
+pub fn decoys_like(real: &Request, n: usize, mirror: Option<&Mirror>, recent: &[Request]) -> Result<(Vec<Request>, usize), Error> {
     let size: f64 = real.amount.replace(',', "").parse().unwrap_or(0.0);
     if !(1e-6..=1e20).contains(&size) {
         return Err("enter a size that is more than 0, for example 40,000".into());
@@ -82,6 +87,10 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     };
     let keep = digits(&clean.amount);
     let has_eth = prices.is_some() && (real.sell == "ETH" || real.buy == "ETH");
+    let known: Vec<&Request> = recent
+        .iter()
+        .filter(|r| has_eth && (r.sell == "ETH") != (r.buy == "ETH") && root(if r.sell == "ETH" { &r.buy } else { &r.sell }) > 0.0)
+        .collect();
     let middle = 1.0 / factor(); // a random middle, so the real size is not the middle of the group
 
     let mut seen = HashSet::from([clean.clone()]);
@@ -89,7 +98,14 @@ pub fn decoys(real: &Request, n: usize, mirror: Option<&Mirror>) -> Result<(Vec<
     let mut tries = 0;
     while group.len() <= n && tries / 200 < n {
         tries += 1;
-        let (sell, buy) = if prices.is_some() { (popular(), popular()) } else { (real.sell.as_str(), all[random(all.len())]) };
+        let (sell, buy) = if prices.is_none() {
+            (real.sell.as_str(), all[random(all.len())])
+        } else if !known.is_empty() && random(5) > 0 {
+            let r = known[random(known.len())];
+            (r.sell.as_str(), r.buy.as_str())
+        } else {
+            (popular(), popular())
+        };
         if sell == buy || (has_eth && sell != "ETH" && buy != "ETH") {
             continue;
         }

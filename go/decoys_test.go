@@ -106,3 +106,20 @@ func TestALargePoolComesMoreOften(t *testing.T) {
 		t.Error(share)
 	}
 }
+
+func TestDecoysCopyRecentSwaps(t *testing.T) {
+	m, hits, all := pools(), 0, 0
+	recent := []Request{{Sell: "PEPE", Buy: "ETH"}, {Sell: "ETH", Buy: "ETH"}, {Sell: "NOPE", Buy: "ETH"}, {Sell: "PEPE", Buy: "UNI"}}
+	for range 40 {
+		group, _, _ := Make(Request{"UNI", "ETH", "41234.5"}, 31, m, recent...)
+		for _, r := range group {
+			all++
+			if r.Sell == "PEPE" && r.Buy == "ETH" {
+				hits++
+			}
+		}
+	}
+	if x := float64(hits) / float64(all); x < 0.75 || x > 0.9 {
+		t.Error(x)
+	}
+}

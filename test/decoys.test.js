@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { inEth, pools } from "nullask-mirror";
-import { decoys, line } from "../src/index.js";
+import { createServer } from "node:http";
+import { decoys, line, readRecent } from "../src/index.js";
 
 const mirror = { block: 1, reserves: pools.map((p) => (["USDC", "USDT"].includes(p.symbol) ? ["3000000000000", "1000000000000000000000"] : ["3000000000000000000000000", "1000000000000000000000"])) };
 const real40 = { sell: "USDC", buy: "ETH", amount: "40000" };
@@ -40,6 +41,29 @@ test("a large pool comes more often, as in real traffic", () => {
   const list = Array.from({ length: 40 }, () => decoys({ sell: "UNI", buy: "ETH", amount: "41234.5" }, 31, large).list).flat();
   const share = list.filter((r) => [r.sell, r.buy].includes("USDC")).length / list.length;
   assert.ok(share > 0.45 && share < 0.63, String(share)); // 10 of 18, less the real request
+});
+
+test("decoys copy recent swaps", () => {
+  const recent = [{ sell: "PEPE", buy: "ETH" }, { sell: "ETH", buy: "ETH" }, { sell: "NOPE", buy: "ETH" }, { sell: "PEPE", buy: "UNI" }];
+  const share = (real) => { const list = Array.from({ length: 40 }, () => decoys(real, 31, mirror, recent).list).flat(); return list.filter((r) => r.sell === "PEPE" && r.buy === "ETH").length / list.length; };
+  const s = share({ sell: "UNI", buy: "ETH", amount: "41234.5" });
+  assert.ok(s > 0.75 && s < 0.9, String(s)); // 4 of 5, and some of the rest, less the real request
+  assert.ok(share({ sell: "LINK", buy: "UNI", amount: "41234.5" }) < 0.2); // a real request with no ETH must not be the only one
+});
+
+test("readRecent reads the pair of each swap", async () => {
+  const log = (symbol, ...in2) => ({ address: pools.find((p) => p.symbol === symbol).pair.toUpperCase().replace("0X", "0x"), data: "0x" + [...in2, 0, 0].map((n) => n.toString(16).padStart(64, "0")).join("") });
+  const results = { eth_blockNumber: "0x3e8", eth_getLogs: [log("USDC", 5, 0), log("USDC", 0, 5), log("USDT", 5, 0), log("USDT", 0, 5), log("USDC", 5, 5), { address: "0x1", data: "0x" }] };
+  const calls = [], server = createServer(async (req, res) => { let text = ""; for await (const c of req) text += c; const { method, params } = JSON.parse(text); calls.push({ method, params }); res.end(JSON.stringify({ result: results[method] })); });
+  await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
+  const url = `http://127.0.0.1:${server.address().port}`;
+  try {
+    assert.deepEqual((await readRecent(url)).map((r) => `${r.sell}>${r.buy}`), ["USDC>ETH", "ETH>USDC", "ETH>USDT", "USDT>ETH"]);
+    assert.equal(calls[1].params[0].fromBlock, "0x384");
+    assert.equal(calls[1].params[0].address.length, pools.length);
+    results.eth_getLogs = "0x2a";
+    await assert.rejects(readRecent(url), /list of swaps/);
+  } finally { server.close(); server.closeAllConnections(); }
 });
 
 test("the real size is not always in the middle", () => {

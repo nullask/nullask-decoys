@@ -51,7 +51,8 @@ func digits(s string) int {
 // A nil mirror makes each decoy sell the same token.
 // Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
 // A pair with a large pool comes more often, as in real traffic.
-func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
+// recent is a list of swaps that other people made. With it, 4 of 5 decoys copy the pair of one of them.
+func Make(real Request, n int, m *mirror.Mirror, recent ...Request) ([]Request, int, error) {
 	size, err := strconv.ParseFloat(strings.ReplaceAll(real.Amount, ",", ""), 64)
 	if err != nil || !(size >= 1e-6 && size <= 1e20) {
 		return nil, 0, errors.New("enter a size that is more than 0, for example 40,000")
@@ -90,6 +91,17 @@ func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 		return all[i]
 	}
 	hasETH := worth > 0 && (real.Sell == "ETH" || real.Buy == "ETH")
+	known := []Request{}
+	for _, r := range recent {
+		token := r.Sell
+		if token == "ETH" {
+			token = r.Buy
+		}
+		i := slices.Index(all, token)
+		if hasETH && token != "ETH" && i >= 0 && share[i] > 0 && (r.Sell == "ETH" || r.Buy == "ETH") {
+			known = append(known, r)
+		}
+	}
 	factor := func() float64 { return math.Pow(4, float64(random(2001))/1000-1) }
 	middle := 1 / factor() // a random middle, so the real size is not the middle of the group
 	keep, group, seen := digits(clean.Amount), []Request{clean}, map[Request]bool{clean: true}
@@ -97,6 +109,10 @@ func Make(real Request, n int, m *mirror.Mirror) ([]Request, int, error) {
 		sell, buy := real.Sell, all[random(len(all))]
 		if worth > 0 {
 			sell, buy = popular(), popular()
+			if len(known) > 0 && random(5) > 0 {
+				r := known[random(len(known))]
+				sell, buy = r.Sell, r.Buy
+			}
 		}
 		if sell == buy || (hasETH && sell != "ETH" && buy != "ETH") {
 			continue

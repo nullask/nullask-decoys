@@ -2,6 +2,7 @@
 
 import re
 import secrets
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -33,12 +34,13 @@ def _factor() -> float:
     return 4 ** (secrets.randbelow(2001) / 1000 - 1)
 
 
-def decoys(real: Request, n: int, mirror: Mirror | None = None) -> tuple[list[Request], int]:
+def decoys(real: Request, n: int, mirror: Mirror | None = None, recent: Sequence[Request] = ()) -> tuple[list[Request], int]:
     """Hides a request in a group with n decoys. Gives the group and the place of the real request.
 
     The mirror comes from read_mirror() in nullask_mirror. Without it, each decoy sells the same token.
     Nothing in the group points to the real request: not its size, not its number of digits, and not a pair with ETH.
     A pair with a large pool comes more often, as in real traffic.
+    recent is a list of swaps that other people made. With it, 4 of 5 decoys copy the pair of one of them.
     """
     try:
         size = float(real.amount.replace(",", ""))
@@ -56,12 +58,18 @@ def decoys(real: Request, n: int, mirror: Mirror | None = None) -> tuple[list[Re
     share = [sum(roots.values()) if s == "ETH" else roots.get(s, 0.0) for s in every]
     keep = _digits(clean.amount)
     has_eth = worth > 0 and "ETH" in (real.sell, real.buy)
+    known = [(r.sell, r.buy) for r in recent if has_eth and (r.sell == "ETH") != (r.buy == "ETH") and {r.sell, r.buy} <= {"ETH", *roots}]
     middle = 1 / _factor()  # a random middle, so the real size is not the middle of the group
     group = {clean: None}  # a dict keeps each request one time
     for _ in range(n * 200):
         if len(group) > n:
             break
-        sell, buy = _random.choices(every, share, k=2) if worth > 0 else (real.sell, secrets.choice(every))
+        if worth <= 0:
+            sell, buy = real.sell, secrets.choice(every)
+        elif known and secrets.randbelow(5):
+            sell, buy = secrets.choice(known)
+        else:
+            sell, buy = _random.choices(every, share, k=2)
         if sell == buy or (has_eth and "ETH" not in (sell, buy)):
             continue
         same = worth / in_eth(mirror, sell) if worth > 0 else size  # the size with the same value

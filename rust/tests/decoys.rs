@@ -1,4 +1,4 @@
-use nullask_decoys::{decoys, Request};
+use nullask_decoys::{decoys, decoys_like, Request};
 use nullask_mirror::{in_eth, tokens, Mirror, Reserve};
 use std::collections::HashSet;
 
@@ -65,4 +65,14 @@ fn a_large_pool_comes_more_often() {
     let group: Vec<Request> = (0..40).flat_map(|_| decoys(&real, 31, Some(&m)).unwrap().0).collect();
     let share = group.iter().filter(|r| r.sell == "USDC" || r.buy == "USDC").count() as f64 / group.len() as f64;
     assert!(share > 0.45 && share < 0.63, "{share}"); // 10 of 18, less the real request
+}
+
+#[test]
+fn decoys_copy_recent_swaps() {
+    let m = pools();
+    let swap = |sell: &str, buy: &str| Request { sell: sell.into(), buy: buy.into(), amount: "41234.5".into() };
+    let recent = [swap("PEPE", "ETH"), swap("ETH", "ETH"), swap("NOPE", "ETH"), swap("PEPE", "UNI")];
+    let all: Vec<Request> = (0..40).flat_map(|_| decoys_like(&swap("UNI", "ETH"), 31, Some(&m), &recent).unwrap().0).collect();
+    let share = all.iter().filter(|r| r.sell == "PEPE" && r.buy == "ETH").count() as f64 / all.len() as f64;
+    assert!(share > 0.75 && share < 0.9, "{share}");
 }

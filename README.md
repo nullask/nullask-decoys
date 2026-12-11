@@ -32,17 +32,18 @@ Each run gives a different group. The last line goes to stderr, so a pipe gets t
 | Language | Install |
 |---|---|
 | JavaScript, TypeScript | `npm install github:nullask/nullask-decoys github:nullask/nullask-mirror` |
-| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.12.0#subdirectory=python"` |
-| Go | `go get github.com/nullask/nullask-decoys/go@v0.12.0` |
-| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.12.0` |
+| Python | `pip install "nullask-decoys @ git+https://github.com/nullask/nullask-decoys@v0.13.0#subdirectory=python"` |
+| Go | `go get github.com/nullask/nullask-decoys/go@v0.13.0` |
+| Rust | `cargo add nullask-decoys --git https://github.com/nullask/nullask-decoys --tag v0.13.0` |
 
 JavaScript and TypeScript:
 
 ```js
-import { decoys, line } from "nullask-decoys";
+import { decoys, line, readRecent } from "nullask-decoys";
 import { readMirror } from "nullask-mirror";
 
-const { list, at } = decoys({ sell: "USDC", buy: "ETH", amount: "40,000" }, 31, await readMirror());
+const real = { sell: "USDC", buy: "ETH", amount: "40,000" };
+const { list, at } = decoys(real, 31, await readMirror(), await readRecent());
 for (const request of list) await askYourProvider(line(request)); // send all of them, in this order
 // list[at] is the real request
 ```
@@ -86,13 +87,26 @@ let (group, at) = decoys(&real, 31, Some(&mirror))?;
 // group[at] is the real request
 ```
 
+## Recent swaps
+
+An attacker knows which pairs people trade now. So give the decoys a list of recent swaps, and they copy those pairs. JavaScript reads the list with `readRecent()`. In Python, Go and Rust, give your own list:
+
+| Language | Code |
+|---|---|
+| Python | `decoys(real, 31, mirror, recent)` |
+| Go | `decoys.Make(real, 31, m, recent...)` |
+| Rust | `decoys_like(&real, 31, Some(&mirror), &recent)` |
+
+Use the swaps of the last 20 minutes. An old list makes the real request easier to find.
+
 ## Does it work?
 
 [Guess the trade](https://dapp.nullask.com/guess) hides real Ethereum swaps in groups from this package. It shows how often people find the real one.
 
 ## Limits
 
-- The decoys copy the popular pairs, but not perfectly. In a test with 1,218 real swaps and groups of 8, an attacker that knows the market found 16 of 100 real requests. A random guess finds 12 or 13.
+- The decoys are not perfect. We tested groups of 8 with 826 real swaps. With recent swaps, an attacker that knows the pairs and the sizes found 23 of 100 real requests. Without them, it found 42. A random guess finds 12 or 13.
+- Recent swaps work only if the real request has ETH.
 - A group hides one request. If you ask for the same pair many times, the real pair is in each group. Then use [nullask-mirror](https://github.com/nullask/nullask-mirror), which sends no price request.
 - The trade is public when it is on-chain. A provider can then find the request that agrees with it.
 - The tokens come from a fixed list of ten.
